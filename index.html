@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenAI Codex Usage Monitor</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --panel-2: #eef2f5;
+      --text: #162026;
+      --muted: #61717a;
+      --line: #dce3e8;
+      --green: #0f8f68;
+      --blue: #2563eb;
+      --amber: #b7791f;
+      --red: #c24130;
+      --ink: #111827;
+      --radius: 8px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      letter-spacing: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid var(--line);
+      background: rgba(246, 247, 249, 0.94);
+      backdrop-filter: blur(12px);
+    }
+
+    .bar, main {
+      width: min(1440px, calc(100vw - 32px));
+      margin: 0 auto;
+    }
+
+    .bar {
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mark {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+      font-weight: 720;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sub {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    button, select {
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      padding: 0 10px;
+    }
+
+    button { cursor: pointer; }
+    button.active {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: #fff;
+    }
+
+    main {
+      padding: 22px 0 36px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      min-width: 0;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .value {
+      font-size: 26px;
+      line-height: 1.1;
+      font-weight: 760;
+      overflow-wrap: anywhere;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 8px;
+      overflow-wrap: anywhere;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.65fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel h2 {
+      margin: 0;
+      padding: 14px 14px 0;
+      font-size: 15px;
+      line-height: 1.2;
+    }
+
+    .panel-body {
+      padding: 14px;
+    }
+
+    .chart {
+      display: flex;
+      align-items: end;
+      gap: 8px;
+      height: 190px;
+      padding-top: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .bar-col {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      gap: 7px;
+      align-items: end;
+    }
+
+    .bar-fill {
+      width: 100%;
+      min-height: 2px;
+      border-radius: 5px 5px 0 0;
+      background: var(--green);
+    }
+
+    .bar-label {
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+      overflow: hidden;
+      text-overflow: clip;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .row:last-child { border-bottom: 0; }
+    .row strong, td strong {
+      display: block;
+      font-size: 13px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .meter {
+      width: 100%;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--panel-2);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .meter > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: var(--green);
+    }
+
+    .meter.warn > span { background: var(--amber); }
+    .meter.hot > span { background: var(--red); }
+
+    .feed {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 510px;
+      overflow: auto;
+      padding-right: 2px;
+    }
+
+    .event {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 10px;
+      background: #fbfcfd;
+    }
+
+    .event-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .event-title {
+      font-size: 13px;
+      font-weight: 650;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th, td {
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 8px;
+      font-size: 13px;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 620;
+      font-size: 12px;
+    }
+
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .muted { color: var(--muted); }
+    .green { color: var(--green); }
+    .red { color: var(--red); }
+
+    @media (max-width: 980px) {
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid, .split { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 620px) {
+      .bar, main { width: min(100vw - 20px, 1440px); }
+      .bar { align-items: flex-start; flex-direction: column; padding: 12px 0; }
+      .controls { justify-content: flex-start; }
+      .kpis { grid-template-columns: 1fr; }
+      .value { font-size: 22px; }
+      th:nth-child(3), td:nth-child(3), th:nth-child(4), td:nth-child(4) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand">
+        <div class="mark">CX</div>
+        <div>
+          <h1 data-i18n="title">OpenAI Codex Usage Monitor</h1>
+          <div class="sub" id="subtitle">Local dashboard for ~/.codex usage</div>
+        </div>
+      </div>
+      <div class="controls">
+        <select id="days" aria-label="Time window">
+          <option value="1">1d</option>
+          <option value="3">3d</option>
+          <option value="7" selected>7d</option>
+          <option value="14">14d</option>
+          <option value="30">30d</option>
+        </select>
+        <button id="refresh" type="button" title="Refresh">Refresh</button>
+        <button id="lang" type="button" title="Switch language">FR</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis">
+      <div class="card">
+        <div class="label" data-i18n="todayCredits">Today credits</div>
+        <div class="value" id="todayCredits">0</div>
+        <div class="hint" data-i18n="estimated">estimated from local token events</div>
+      </div>
+      <div class="card">
+        <div class="label" data-i18n="todayTokens">Today tokens</div>
+        <div class="value" id="todayTokens">0</div>
+        <div class="hint" id="todayBreakdown">0 in / 0 out</div>
+      </div>
+      <div class="card">
+        <div class="label" data-i18n="cacheHit">Cache hit</div>
+        <div class="value" id="cacheHit">0%</div>
+        <div class="hint" data-i18n="cacheHint">cached input over total input</div>
+      </div>
+      <div class="card">
+        <div class="label" data-i18n="primaryWindow">Primary window</div>
+        <div class="value" id="primaryLimit">-</div>
+        <div class="hint" id="primaryReset">-</div>
+      </div>
+      <div class="card">
+        <div class="label" data-i18n="secondaryWindow">Weekly window</div>
+        <div class="value" id="secondaryLimit">-</div>
+        <div class="hint" id="secondaryReset">-</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2 data-i18n="activity">Token activity</h2>
+        <div class="panel-body">
+          <div class="chart" id="dailyChart"></div>
+          <div class="split">
+            <div>
+              <h2 data-i18n="models">Models</h2>
+              <div id="models"></div>
+            </div>
+            <div>
+              <h2 data-i18n="projects">Projects</h2>
+              <div id="projects"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 data-i18n="liveFeed">Live feed</h2>
+        <div class="panel-body">
+          <div class="feed" id="feed"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top: 14px;">
+      <h2 data-i18n="sessions">Sessions</h2>
+      <div class="panel-body" style="overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 30%;" data-i18n="session">Session</th>
+              <th style="width: 16%;" data-i18n="project">Project</th>
+              <th style="width: 14%;" data-i18n="model">Model</th>
+              <th style="width: 18%;" data-i18n="context">Context</th>
+              <th class="num" style="width: 11%;" data-i18n="tokens">Tokens</th>
+              <th class="num" style="width: 11%;" data-i18n="credits">Credits</th>
+            </tr>
+          </thead>
+          <tbody id="sessions"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const text = {
+      en: {
+        title: 'OpenAI Codex Usage Monitor',
+        subtitle: 'Local dashboard for ~/.codex usage',
+        refresh: 'Refresh',
+        todayCredits: 'Today credits',
+        todayTokens: 'Today tokens',
+        estimated: 'estimated from local token events',
+        cacheHit: 'Cache hit',
+        cacheHint: 'cached input over total input',
+        primaryWindow: 'Primary window',
+        secondaryWindow: 'Weekly window',
+        activity: 'Token activity',
+        models: 'Models',
+        projects: 'Projects',
+        liveFeed: 'Live feed',
+        sessions: 'Sessions',
+        session: 'Session',
+        project: 'Project',
+        model: 'Model',
+        context: 'Context',
+        tokens: 'Tokens',
+        credits: 'Credits',
+        reset: 'resets',
+        noData: 'No local Codex usage found yet',
+      },
+      fr: {
+        title: 'Monitoring OpenAI Codex',
+        subtitle: 'Dashboard local pour l usage ~/.codex',
+        refresh: 'Actualiser',
+        todayCredits: 'Credits du jour',
+        todayTokens: 'Tokens du jour',
+        estimated: 'estime depuis les evenements locaux',
+        cacheHit: 'Cache hit',
+        cacheHint: 'tokens input caches sur input total',
+        primaryWindow: 'Fenetre primaire',
+        secondaryWindow: 'Fenetre hebdo',
+        activity: 'Activite tokens',
+        models: 'Modeles',
+        projects: 'Projets',
+        liveFeed: 'Flux live',
+        sessions: 'Sessions',
+        session: 'Session',
+        project: 'Projet',
+        model: 'Modele',
+        context: 'Contexte',
+        tokens: 'Tokens',
+        credits: 'Credits',
+        reset: 'reset',
+        noData: 'Aucun usage Codex local trouve',
+      }
+    };
+
+    const storedLang = localStorage.getItem('monitor-codex-lang');
+    let lang = storedLang || ((navigator.language || '').toLowerCase().startsWith('fr') ? 'fr' : 'en');
+    let stats = null;
+
+    const $ = id => document.getElementById(id);
+    const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+    const fmt1 = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+    const fmt2 = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
+    function t(key) { return text[lang][key] || text.en[key] || key; }
+    function number(value) { return fmt.format(Math.round(value || 0)); }
+    function credits(value) { return fmt2.format(value || 0); }
+    function pct(value) { return `${fmt1.format(value || 0)}%`; }
+    function shortTime(ts) { return ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-'; }
+    function resetText(limit) {
+      if (!limit?.resets_at) return '-';
+      return `${t('reset')} ${new Date(limit.resets_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = lang;
+      document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = t(node.dataset.i18n); });
+      $('subtitle').textContent = t('subtitle');
+      $('refresh').textContent = t('refresh');
+      $('lang').textContent = lang === 'fr' ? 'EN' : 'FR';
+      if (stats) render(stats);
+    }
+
+    function meterClass(value) {
+      if (value >= 85) return 'meter hot';
+      if (value >= 65) return 'meter warn';
+      return 'meter';
+    }
+
+    function renderBars(rows) {
+      const max = Math.max(1, ...rows.map(x => x.tokens));
+      $('dailyChart').innerHTML = rows.map(row => {
+        const h = Math.max(2, row.tokens / max * 100);
+        const day = row.date.slice(5).replace('-', '/');
+        return `<div class="bar-col" title="${row.date}: ${number(row.tokens)} tokens">
+          <div class="bar-fill" style="height:${h}%"></div>
+          <div class="bar-label">${day}</div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderRows(id, rows, key) {
+      const max = Math.max(1, ...rows.map(x => x.tokens));
+      $(id).innerHTML = rows.slice(0, 8).map(row => {
+        const value = row[key];
+        return `<div class="row">
+          <div>
+            <strong title="${value}">${value}</strong>
+            <div class="meter"><span style="width:${Math.max(2, row.tokens / max * 100)}%"></span></div>
+          </div>
+          <div class="num">
+            <strong>${number(row.tokens)}</strong>
+            <span class="muted">${credits(row.credits)}</span>
+          </div>
+        </div>`;
+      }).join('') || `<div class="muted">${t('noData')}</div>`;
+    }
+
+    function renderFeed(events) {
+      $('feed').innerHTML = events.slice(0, 40).map(e => `<div class="event">
+        <div class="event-top"><span>${shortTime(e.ts)}</span><span class="badge">${e.model}</span></div>
+        <div class="event-title" title="${e.title || e.sessionId}">${e.title || e.sessionId}</div>
+        <div class="hint">${e.project || 'unknown'} - ${number(e.usage.total)} tokens - ${credits(e.credits)} credits</div>
+      </div>`).join('') || `<div class="muted">${t('noData')}</div>`;
+    }
+
+    function renderSessions(sessions) {
+      $('sessions').innerHTML = sessions.slice(0, 80).map(s => {
+        const ctx = Math.min(100, s.maxContextPct || 0);
+        return `<tr>
+          <td><strong title="${s.title}">${s.title}</strong><div class="muted">${shortTime(s.lastTs)}</div></td>
+          <td><span class="badge" title="${s.cwd || s.project}">${s.project}</span></td>
+          <td><span class="badge">${s.model}</span></td>
+          <td>
+            <div class="${meterClass(ctx)}"><span style="width:${ctx}%"></span></div>
+            <div class="muted">${pct(ctx)} - ${number(s.maxContext)}</div>
+          </td>
+          <td class="num">${number(s.usage.total)}</td>
+          <td class="num">${credits(s.credits)}</td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="6" class="muted">${t('noData')}</td></tr>`;
+    }
+
+    function render(data) {
+      stats = data;
+      const hit = data.totals.input ? data.totals.cached / data.totals.input * 100 : 0;
+      $('todayCredits').textContent = credits(data.todayCredits);
+      $('todayTokens').textContent = number(data.today.total);
+      $('todayBreakdown').textContent = `${number(data.today.input)} in / ${number(data.today.output)} out`;
+      $('cacheHit').textContent = pct(hit);
+
+      const primary = data.latestRateLimits?.primary;
+      const secondary = data.latestRateLimits?.secondary;
+      $('primaryLimit').textContent = primary ? pct(primary.used_percent) : '-';
+      $('primaryReset').textContent = resetText(primary);
+      $('secondaryLimit').textContent = secondary ? pct(secondary.used_percent) : '-';
+      $('secondaryReset').textContent = resetText(secondary);
+
+      renderBars(data.daily || []);
+      renderRows('models', data.byModel || [], 'model');
+      renderRows('projects', data.byProject || [], 'project');
+      renderFeed(data.liveFeed || []);
+      renderSessions(data.sessions || []);
+    }
+
+    async function load() {
+      const res = await fetch(`/api/stats?days=${$('days').value}`);
+      render(await res.json());
+    }
+
+    $('refresh').addEventListener('click', load);
+    $('days').addEventListener('change', load);
+    $('lang').addEventListener('click', () => {
+      lang = lang === 'fr' ? 'en' : 'fr';
+      localStorage.setItem('monitor-codex-lang', lang);
+      applyLanguage();
+    });
+
+    applyLanguage();
+    load().catch(error => {
+      $('feed').innerHTML = `<div class="event red">${String(error)}</div>`;
+    });
+
+    const source = new EventSource('/api/events');
+    source.onmessage = message => {
+      try {
+        const payload = JSON.parse(message.data);
+        if (payload.type === 'token_event') load();
+      } catch {}
+    };
+  </script>
+</body>
+</html>

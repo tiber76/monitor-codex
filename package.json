@@ -1,0 +1,12 @@
+{
+  "name": "monitor-codex",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local OpenAI Codex usage monitor using ~/.codex session logs.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
